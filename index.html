@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LLU State Authorization Tracker</title>
+<meta name="claude:search" content="A state-by-state tracker of where Loma Linda University stands on distance-education authorization for its online programs. A tile map of the US colors each state by status (authorized, no action needed, of interest, lapsed, not authorized), and selecting a state shows what that state requires of a non-SARA out-of-state institution, fees, renewal cadence, bond requirements, the agency contact, the source checked, and when it was verified. Includes filters, a full table, and CSV export. Compliance dashboard, regulatory tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#ffffff; --bg-2:#f3f4f2; --ink:#1b2437; --ink-2:#4d5566; --ink-3:#8a90a0; --line:#d9dcd6;
+  --authorized:#2b7a57; --exempt:#2c7fa0; --interest:#c6881c; --lapsed:#b4392f; --none:#b7bcc4; --home:#1b2437;
+  --authorized-soft:#dff0e7; --exempt-soft:#dcedf4; --interest-soft:#f8ecd2; --lapsed-soft:#f6dedb; --none-soft:#eceef0;
+  --focus:#2c7fa0;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#15181f; --bg-2:#1d212a; --ink:#eef0f3; --ink-2:#b8bdc8; --ink-3:#7d8392; --line:#2e333d;
+    --authorized:#4fb183; --exempt:#5eb0d2; --interest:#e2a63e; --lapsed:#e06a5f; --none:#5a6070; --home:#eef0f3;
+    --authorized-soft:#1f3a2d; --exempt-soft:#1d3542; --interest-soft:#3f3119; --lapsed-soft:#43221f; --none-soft:#262a33;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#15181f; --bg-2:#1d212a; --ink:#eef0f3; --ink-2:#b8bdc8; --ink-3:#7d8392; --line:#2e333d;
+  --authorized:#4fb183; --exempt:#5eb0d2; --interest:#e2a63e; --lapsed:#e06a5f; --none:#5a6070; --home:#eef0f3;
+  --authorized-soft:#1f3a2d; --exempt-soft:#1d3542; --interest-soft:#3f3119; --lapsed-soft:#43221f; --none-soft:#262a33;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:15px;line-height:1.5}
+a{color:var(--exempt)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 32px;border-bottom:1px solid var(--line);padding-bottom:18px}
+h1{font-family:"Newsreader",Georgia,"Times New Roman",serif;font-weight:500;font-size:34px;line-height:1.1;margin:0;letter-spacing:-.01em}
+h1 small{display:block;font-family:"Public Sans",sans-serif;font-size:14px;color:var(--ink-2);font-weight:400;margin-top:6px;letter-spacing:0}
+.stamp{font-size:13px;color:var(--ink-2);text-align:right;line-height:1.45}
+.stamp strong{color:var(--ink);font-weight:600}
+.counts{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px 6px 9px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink-2)}
+.chip .dot{width:11px;height:11px;border-radius:50%;flex:none}
+.chip b{color:var(--ink);font-weight:600}
+.chip[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,.95fr);gap:28px;margin-top:14px;align-items:start}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+.map{display:grid;grid-template-columns:repeat(11,1fr);gap:4px;max-width:640px}
+.map .r8{grid-column:1 / -1;height:8px}
+.tile{aspect-ratio:1/1;border-radius:4px;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:600;font-size:clamp(10px,1.45vw,14px);color:#fff;position:relative;transition:transform .12s ease}
+.tile:hover{transform:scale(1.06);z-index:1}
+.tile[aria-pressed="true"]{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
+.tile.authorized{background:var(--authorized)}
+.tile.exempt{background:var(--exempt)}
+.tile.interest{background:var(--interest)}
+.tile.lapsed{background:var(--lapsed)}
+.tile.none{background:var(--none);color:var(--ink)}
+.tile.home{background:var(--home);color:var(--bg)}
+.tile.unverified::after{content:"";position:absolute;right:3px;top:3px;width:6px;height:6px;border-radius:50%;background:var(--bg);opacity:.9}
+.tile.dim{opacity:.22}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:13px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+.legend .sw.unv{background:var(--none);position:relative}
+.legend .sw.unv::after{content:"";position:absolute;right:1px;top:1px;width:4px;height:4px;border-radius:50%;background:var(--bg)}
+.panel{border:1px solid var(--line);border-radius:10px;padding:18px 20px 20px;background:var(--bg-2);position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
+.panel h2{font-family:"Newsreader",Georgia,serif;font-weight:500;font-size:26px;margin:0 0 2px;line-height:1.15}
+.panel .status{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:3px 9px 3px 7px;border-radius:999px;margin:6px 0 14px}
+.panel .status .dot{width:9px;height:9px;border-radius:50%}
+.s-authorized{background:var(--authorized-soft);color:var(--authorized)}
+.s-exempt{background:var(--exempt-soft);color:var(--exempt)}
+.s-interest{background:var(--interest-soft);color:var(--interest)}
+.s-lapsed{background:var(--lapsed-soft);color:var(--lapsed)}
+.s-none{background:var(--none-soft);color:var(--ink-2)}
+.s-home{background:var(--none-soft);color:var(--ink)}
+.kv{display:grid;grid-template-columns:138px 1fr;gap:7px 12px;font-size:14px}
+.kv dt{color:var(--ink-2);margin:0}
+.kv dd{margin:0;overflow-wrap:anywhere}
+.kv dd.yes{color:var(--lapsed);font-weight:600}
+.kv dd.no{color:var(--authorized);font-weight:600}
+.kv dd.unk{color:var(--ink-3)}
+.note{font-size:13.5px;color:var(--ink-2);margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.verif{margin-top:14px;font-size:12.5px;color:var(--ink-3)}
+.verif.agency{color:var(--authorized)}
+.verif.guide{color:var(--exempt)}
+.verif.unv{color:var(--interest)}
+.empty{color:var(--ink-2);font-size:14px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:40px 0 10px}
+.toolbar h3{font-family:"Newsreader",Georgia,serif;font-weight:500;font-size:22px;margin:0}
+.toolbar .right{display:flex;gap:8px;flex-wrap:wrap}
+input[type=search]{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-width:200px}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:7px 12px;cursor:pointer;font-size:14px}
+.btn:hover{border-color:var(--ink)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:900px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--bg-2);font-weight:600;color:var(--ink-2);position:sticky;top:0;cursor:pointer;white-space:nowrap}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--bg-2)}
+tbody tr[aria-selected="true"]{background:var(--exempt-soft)}
+td .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+td.y{color:var(--lapsed);font-weight:600}
+td.n{color:var(--authorized);font-weight:600}
+td.u{color:var(--ink-3)}
+.foot{margin-top:28px;font-size:13px;color:var(--ink-2);max-width:72ch}
+.foot p{margin:6px 0}
+@media (prefers-reduced-motion: reduce){.tile{transition:none}.tile:hover{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>LLU State Authorization Tracker<small>Where Loma Linda University stands, state by state, on delivering online programs from a non-SARA home state.</small></h1>
+  <div class="stamp" id="stamp"></div>
+</header>
+
+<div class="counts" id="counts" role="group" aria-label="Filter by status"></div>
+
+<div class="grid">
+  <section>
+    <div class="map" id="map" role="group" aria-label="Map of states by status"></div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--authorized)"></i>Authorized</span>
+      <span><i class="sw" style="background:var(--exempt)"></i>No action needed</span>
+      <span><i class="sw" style="background:var(--interest)"></i>Of interest</span>
+      <span><i class="sw" style="background:var(--lapsed)"></i>Lapsed 2026</span>
+      <span><i class="sw" style="background:var(--none)"></i>Not authorized</span>
+      <span><i class="sw" style="background:var(--home)"></i>Home state</span>
+      <span><i class="sw unv"></i>Requirement not yet verified</span>
+    </div>
+  </section>
+  <aside class="panel" id="panel" aria-live="polite">
+    <p class="empty">Select a state to see what it requires, what LLU holds, and the evidence behind both.</p>
+  </aside>
+</div>
+
+<div class="toolbar">
+  <h3>All states and territories</h3>
+  <div class="right">
+    <input type="search" id="q" placeholder="Search state or agency" aria-label="Search">
+    <button class="btn" id="csv">Download CSV</button>
+  </div>
+</div>
+<div class="tablewrap">
+<table id="tbl">
+<thead><tr>
+  <th data-k="name">State</th>
+  <th data-k="status">LLU status</th>
+  <th data-k="regulates">Regulates online-only?</th>
+  <th data-k="agency">Agency</th>
+  <th data-k="fees">Fees</th>
+  <th data-k="renewal">Renewal</th>
+  <th data-k="bond">Bond</th>
+  <th data-k="verified">Verified</th>
+</tr></thead>
+<tbody></tbody>
+</table>
+</div>
+
+<div class="foot">
+  <p><b>How to read this.</b> “Regulates online-only?” is the state’s answer to whether a non-SARA, out-of-state institution needs approval merely to enroll a resident in a fully online program. “LLU status” is what LLU holds, seeded from the published state authorization page, and should be confirmed against OEE records.</p>
+  <p><b>Verification levels.</b> Agency-verified means the state agency’s own page was checked. NC-SARA guide means the state’s self-reported entry in the NC-SARA State Authorization Guide was checked, with its “responses last confirmed” date. Not yet verified means only the agency link is recorded; the requirement still needs to be researched.</p>
+  <p><b>Updating.</b> Edit <code>data.json</code> (one object per state or territory) and commit; the page reads it on load. Every row carries a source URL and a verified date so a future reader can retrace the evidence.</p>
+</div>
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// DATA: one row per state/territory. Replace from the tracking spreadsheet.
+// status: authorized | exempt | interest | lapsed | none | home
+// regulates: "Yes" | "No" | "Unverified"   (does the state regulate online-only delivery by a non-SARA out-of-state institution?)
+// level: "agency" | "guide" | "unverified"
+// ---------------------------------------------------------------------------
+let DATA = []; // loaded from data.json at startup
+
+
+const STATUS = {
+  authorized:{label:"Authorized",cls:"authorized"},
+  exempt:{label:"No action needed",cls:"exempt"},
+  interest:{label:"Of interest",cls:"interest"},
+  lapsed:{label:"Lapsed 2026",cls:"lapsed"},
+  none:{label:"Not authorized",cls:"none"},
+  home:{label:"Home state",cls:"home"}
+};
+const LEVEL = {agency:"Agency-verified",guide:"NC-SARA guide",unverified:"Not yet verified"};
+const BUILT = "2026-12-13"; // falls back to the latest verified date in data.json at runtime
+
+let filter = null, selected = null, sortKey = "name", sortDir = 1;
+const $ = s => document.querySelector(s);
+
+function tileClass(d){ return "tile "+STATUS[d.status].cls+(d.level==="unverified"?" unverified":""); }
+
+function buildMap(){
+  const map = $("#map");
+  map.innerHTML = "";
+  const cells = {};
+  DATA.forEach(d => cells[d.row+"-"+d.col] = d);
+  for(let r=0;r<=8;r++){
+    if(r===8){ const sp=document.createElement("div"); sp.className="r8"; map.appendChild(sp); }
+    for(let c=0;c<11;c++){
+      const d = cells[r+"-"+c];
+      if(!d){ const e=document.createElement("div"); map.appendChild(e); continue; }
+      const b = document.createElement("button");
+      b.className = tileClass(d);
+      b.textContent = d.code;
+      b.dataset.code = d.code;
+      b.title = d.name+": "+STATUS[d.status].label;
+      b.setAttribute("aria-label", d.name+", "+STATUS[d.status].label);
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", () => select(d.code));
+      map.appendChild(b);
+    }
+  }
+}
+
+function buildCounts(){
+  const c = $("#counts");
+  c.innerHTML = "";
+  Object.keys(STATUS).forEach(k => {
+    const n = DATA.filter(d => d.status===k).length;
+    if(!n) return;
+    const b = document.createElement("button");
+    b.className = "chip";
+    b.setAttribute("aria-pressed", filter===k ? "true":"false");
+    b.innerHTML = '<span class="dot" style="background:var(--'+STATUS[k].cls+')"></span><b>'+n+'</b> '+STATUS[k].label;
+    b.addEventListener("click", () => { filter = (filter===k ? null : k); refresh(); });
+    c.appendChild(b);
+  });
+  const unv = DATA.filter(d => d.level==="unverified").length;
+  const b = document.createElement("button");
+  b.className = "chip";
+  b.setAttribute("aria-pressed", filter==="unverified" ? "true":"false");
+  b.innerHTML = '<span class="dot" style="background:var(--none);box-shadow:inset 0 0 0 2px var(--bg)"></span><b>'+unv+'</b> requirement not yet verified';
+  b.addEventListener("click", () => { filter = (filter==="unverified" ? null : "unverified"); refresh(); });
+  c.appendChild(b);
+}
+
+function matches(d){
+  if(filter==="unverified" && d.level!=="unverified") return false;
+  if(filter && filter!=="unverified" && d.status!==filter) return false;
+  const q = $("#q").value.trim().toLowerCase();
+  if(q && !(d.name.toLowerCase().includes(q) || d.code.toLowerCase().includes(q) || (d.agency||"").toLowerCase().includes(q))) return false;
+  return true;
+}
+
+function refresh(){
+  buildCounts();
+  document.querySelectorAll(".tile").forEach(t => {
+    const d = DATA.find(x => x.code===t.dataset.code);
+    t.classList.toggle("dim", !matches(d));
+    t.setAttribute("aria-pressed", selected===d.code ? "true":"false");
+  });
+  buildTable();
+}
+
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function yn(v){ return v==="Yes"?"yes":v==="No"?"no":"unk"; }
+
+function select(code){
+  selected = code;
+  const d = DATA.find(x => x.code===code);
+  const p = $("#panel");
+  const st = STATUS[d.status];
+  const link = d.source ? '<a href="'+esc(d.source)+'" target="_blank" rel="noopener">source</a>' : 'no source recorded';
+  let kv = '<dl class="kv">';
+  kv += '<dt>Regulates online-only</dt><dd class="'+yn(d.regulates)+'">'+esc(d.regulates==="Unverified"?"Not yet verified":d.regulates)+'</dd>';
+  if(d.agency) kv += '<dt>Agency</dt><dd>'+esc(d.agency)+'</dd>';
+  if(d.contact) kv += '<dt>Contact</dt><dd>'+esc(d.contact)+'</dd>';
+  if(d.basis) kv += '<dt>Requirement</dt><dd>'+esc(d.basis)+'</dd>';
+  if(d.fees) kv += '<dt>Fees</dt><dd>'+esc(d.fees)+'</dd>';
+  if(d.renewal) kv += '<dt>Renewal</dt><dd>'+esc(d.renewal)+'</dd>';
+  if(d.bond) kv += '<dt>Bond</dt><dd>'+esc(d.bond)+'</dd>';
+  if(d.triggers) kv += '<dt>Other triggers</dt><dd>'+esc(d.triggers)+'</dd>';
+  kv += '</dl>';
+  const note = d.notes ? '<div class="note">'+esc(d.notes)+'</div>' : "";
+  const ver = '<div class="verif '+(d.level==="agency"?"agency":d.level==="guide"?"guide":"unv")+'">'+LEVEL[d.level]+(d.verified?' on '+esc(d.verified):'')+' · '+link+'</div>';
+  p.innerHTML = '<h2>'+esc(d.name)+'</h2><span class="status s-'+st.cls+'"><span class="dot" style="background:var(--'+st.cls+')"></span>'+st.label+(d.status!=="home"?' (per LLU records)':'')+'</span>'+kv+note+ver;
+  refresh();
+  if(window.innerWidth<=820) p.scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+function buildTable(){
+  const rows = DATA.filter(matches).sort((a,b) => {
+    const ka = (a[sortKey]||"").toString().toLowerCase(), kb = (b[sortKey]||"").toString().toLowerCase();
+    return ka<kb ? -sortDir : ka>kb ? sortDir : 0;
+  });
+  const tb = $("#tbl tbody");
+  tb.innerHTML = rows.map(d => {
+    const st = STATUS[d.status];
+    return '<tr data-code="'+d.code+'" aria-selected="'+(selected===d.code)+'">'+
+      '<td><b>'+esc(d.name)+'</b></td>'+
+      '<td><span class="pill s-'+st.cls+'">'+st.label+'</span></td>'+
+      '<td class="'+(d.regulates==="Yes"?"y":d.regulates==="No"?"n":"u")+'">'+esc(d.regulates==="Unverified"?"Not yet verified":d.regulates)+'</td>'+
+      '<td>'+esc(d.agency||"")+'</td>'+
+      '<td>'+esc(d.fees||"")+'</td>'+
+      '<td>'+esc(d.renewal||"")+'</td>'+
+      '<td>'+esc(d.bond||"")+'</td>'+
+      '<td>'+LEVEL[d.level]+(d.verified?'<br>'+esc(d.verified):'')+'</td></tr>';
+  }).join("");
+  tb.querySelectorAll("tr").forEach(tr => tr.addEventListener("click", () => { select(tr.dataset.code); window.scrollTo({top:0,behavior:"smooth"}); }));
+}
+
+function csv(){
+  const cols = ["code","name","status","regulates","level","verified","agency","contact","basis","fees","renewal","bond","triggers","source","notes"];
+  const q = v => '"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  const out = [cols.join(",")].concat(DATA.map(d => cols.map(k => q(k==="status"?STATUS[d.status].label:k==="level"?LEVEL[d.level]:d[k])).join(","))).join("\n");
+  const a = document.createElement("a");
+  a.href = "data:text/csv;charset=utf-8,"+encodeURIComponent("\ufeff"+out);
+  a.download = "llu-state-authorization-"+BUILT+".csv";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+document.querySelectorAll("#tbl th").forEach(th => th.addEventListener("click", () => {
+  const k = th.dataset.k;
+  if(sortKey===k) sortDir = -sortDir; else { sortKey = k; sortDir = 1; }
+  buildTable();
+}));
+$("#q").addEventListener("input", refresh);
+$("#csv").addEventListener("click", csv);
+
+async function init(){
+  try{
+    const r = await fetch("data.json", {cache:"no-store"});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    DATA = await r.json();
+  }catch(err){
+    $("#panel").innerHTML = "<p class=\"empty\">Could not load data.json ("+esc(err.message)+"). Check that data.json sits next to index.html and is valid JSON.</p>";
+    return;
+  }
+  const a = DATA.filter(d=>d.status==="authorized").length, v = DATA.filter(d=>d.level!=="unverified").length;
+  $("#stamp").innerHTML = '<strong>'+a+'</strong> states and territories open to LLU online students<br>'+
+    '<strong>'+DATA.filter(d=>d.status==="interest").length+'</strong> under review, <strong>'+DATA.filter(d=>d.status==="lapsed").length+'</strong> lapsed in 2026<br>'+
+    'Requirements verified for '+v+' of '+DATA.length+' jurisdictions · data as of '+(DATA.map(d=>d.verified||"").sort().pop()||BUILT);
+  buildMap();
+  refresh();
+  select("NY");
+}
+init();
+</script>
+</body>
+</html>
